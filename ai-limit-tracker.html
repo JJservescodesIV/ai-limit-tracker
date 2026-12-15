@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AI Limit Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: {
+              50: '#f8fafc',
+              100: '#f1f5f9',
+              200: '#e2e8f0',
+              800: '#1e293b',
+              850: '#172033',
+              900: '#0f172a',
+              950: '#0a0f1a'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    .timeline-line {
+      background: linear-gradient(to bottom, #3b82f6 0%, #6366f1 50%, #8b5cf6 100%);
+    }
+    .countdown {
+      font-variant-numeric: tabular-nums;
+    }
+    .card-enter {
+      animation: slideIn 0.25s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pulse-dot {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    /* Custom scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    /* Modal backdrop */
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+    }
+    /* Model color chips */
+    .model-chatgpt { --model-color: #10a37f; }
+    .model-claude { --model-color: #d97706; }
+    .model-gemini { --model-color: #4285f4; }
+    .model-grok { --model-color: #1d9bf0; }
+    .model-perplexity { --model-color: #20808d; }
+    .model-copilot { --model-color: #0078d4; }
+    .model-deepseek { --model-color: #4d6bfe; }
+    .model-mistral { --model-color: #ff7000; }
+    .model-custom { --model-color: #8b5cf6; }
+
+    /* Light theme */
+    html.light { color-scheme: light; }
+    html.light body { background-color: #eef2f7; color: #0f172a; }
+    html.light .bg-surface-950 { background-color: #eef2f7 !important; }
+    html.light .bg-surface-950\/90 { background-color: rgba(238, 242, 247, 0.92) !important; }
+    html.light .bg-surface-900 { background-color: #ffffff !important; }
+    html.light .bg-surface-850 { background-color: #f8fafc !important; }
+    html.light .border-slate-800 { border-color: #e2e8f0 !important; }
+    html.light .border-slate-700 { border-color: #dbe3ec !important; }
+    html.light .hover\:border-slate-700:hover { border-color: #cbd5e1 !important; }
+    html.light .hover\:border-slate-600:hover { border-color: #cbd5e1 !important; }
+    html.light .text-slate-100 { color: #0f172a !important; }
+    html.light .text-slate-200 { color: #1e293b !important; }
+    html.light .text-slate-300 { color: #334155 !important; }
+    html.light .text-slate-400 { color: #5b6b7f !important; }
+    html.light .text-slate-500 { color: #64748b !important; }
+    html.light .text-slate-600 { color: #94a3b8 !important; }
+    html.light .text-emerald-400 { color: #047857 !important; }
+    html.light .text-amber-400 { color: #b45309 !important; }
+    html.light .text-blue-400 { color: #1d4ed8 !important; }
+    html.light .text-red-400 { color: #dc2626 !important; }
+    html.light .hover\:text-amber-300:hover { color: #92400e !important; }
+    html.light .hover\:text-slate-200:hover { color: #1e293b !important; }
+    html.light .bg-slate-800 { background-color: #e8edf3 !important; }
+    html.light .hover\:bg-slate-800:hover { background-color: #dde5ee !important; }
+    html.light .hover\:bg-slate-700:hover { background-color: #d3dce6 !important; }
+    html.light .bg-black\/60 { background-color: rgba(15, 23, 42, 0.45) !important; }
+    html.light .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; }
+    html.light .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-surface-950 text-slate-100 min-h-screen antialiased">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="sticky top-0 z-40 bg-surface-950/90 backdrop-blur-md border-b border-slate-800">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-semibold tracking-tight">AI Limit Tracker</h1>
+            <p class="text-xs text-slate-400 hidden sm:block">Rotate free accounts like a pro</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-theme" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition" title="Toggle theme" aria-label="Toggle theme">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+          <button id="btn-export" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition" title="Export / Import" aria-label="Export or import backup">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          </button>
+          <button id="btn-add" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition shadow-lg shadow-blue-600/25" aria-label="Add account">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">Add Account</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main content -->
+    <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-4 md:py-6">
+      <!-- Stats bar -->
+      <div id="stats-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="grid lg:grid-cols-5 gap-6">
+        <!-- Left: Accounts list -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Accounts</h2>
+            <div class="flex gap-1">
+              <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-200">All</button>
+              <button data-filter="available" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200">Ready</button>
+              <button data-filter="limited" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200">Limited</button>
+            </div>
+          </div>
+          <div id="accounts-list" class="space-y-3 custom-scroll max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+            <!-- filled by JS -->
+          </div>
+          <div id="empty-accounts" class="hidden text-center py-12 text-slate-500">
+            <svg class="w-12 h-12 mx-auto mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"/></svg>
+            <p id="empty-accounts-title" class="text-sm">No accounts yet</p>
+            <p id="empty-accounts-hint" class="text-xs mt-1">Tap “Add Account” to get started</p>
+          </div>
+        </div>
+
+        <!-- Right: Timeline -->
+        <div class="lg:col-span-3">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Reset Timeline</h2>
+            <span id="next-reset" class="text-xs text-slate-400"></span>
+          </div>
+          <div id="timeline" class="relative pl-6 custom-scroll max-h-[calc(100vh-240px)] overflow-y-auto pr-2">
+            <!-- filled by JS -->
+          </div>
+          <div id="empty-timeline" class="hidden text-center py-16 text-slate-500">
+            <svg class="w-12 h-12 mx-auto mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <p class="text-sm">No upcoming resets</p>
+            <p class="text-xs mt-1">Limited accounts will appear here</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom safe area spacer for mobile -->
+    <div style="height: var(--safe-bottom)"></div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div id="modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop absolute inset-0 bg-black/60" id="modal-backdrop"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4">
+      <div class="bg-surface-900 border border-slate-700 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-surface-900 border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+          <h3 id="modal-title" class="text-lg font-semibold">Add Account</h3>
+          <button id="modal-close" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400" aria-label="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="account-form" class="p-5 space-y-4">
+          <input type="hidden" id="edit-id" />
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5" for="f-model">Model / Service</label>
+            <select id="f-model" class="w-full bg-surface-850 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500">
+              <option value="ChatGPT">ChatGPT</option>
+              <option value="Claude">Claude</option>
+              <option value="Gemini">Gemini</option>
+              <option value="Grok">Grok</option>
+              <option value="Perplexity">Perplexity</option>
+              <option value="Copilot">Copilot</option>
+              <option value="DeepSeek">DeepSeek</option>
+              <option value="Mistral">Mistral</option>
+              <option value="Custom">Custom…</option>
+            </select>
+          </div>
+          <div id="custom-model-wrap" class="hidden">
+            <label class="block text-xs font-medium text-slate-400 mb-1.5" for="f-custom-model">Custom model name</label>
+            <input id="f-custom-model" type="text" placeholder="e.g. Poe, You.com, etc." class="w-full bg-surface-850 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5" for="f-name">Account nickname</label>
+            <input id="f-name" type="text" required placeholder="e.g. personal@gmail, work alt, #2" class="w-full bg-surface-850 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Status</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-700 cursor-pointer hover:border-slate-600 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10 transition">
+                <input type="radio" name="status" value="available" checked class="accent-emerald-500" />
+                <span class="text-sm">Available</span>
+              </label>
+              <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-700 cursor-pointer hover:border-slate-600 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-500/10 transition">
+                <input type="radio" name="status" value="limited" class="accent-amber-500" />
+                <span class="text-sm">Limited</span>
+              </label>
+            </div>
+          </div>
+          <div id="reset-fields" class="hidden space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5" for="f-reset">Limit resets at</label>
+              <input id="f-reset" type="datetime-local" class="w-full bg-surface-850 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-quick="1h" class="quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium">+1h</button>
+              <button type="button" data-quick="3h" class="quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium">+3h</button>
+              <button type="button" data-quick="5h" class="quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium">+5h</button>
+              <button type="button" data-quick="24h" class="quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium">+24h</button>
+              <button type="button" data-quick="7d" class="quick-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium">+7d</button>
+            </div>
+            <p class="text-xs text-slate-500">Claude & Gemini free tiers often reset every ~5 hours. Grok is usually weekly.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5" for="f-notes">Notes <span class="text-slate-600">(optional)</span></label>
+            <textarea id="f-notes" rows="2" placeholder="Email, usage notes…" class="w-full bg-surface-850 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 resize-none"></textarea>
+          </div>
+          <div class="flex gap-3 pt-2">
+            <button type="button" id="btn-delete" class="hidden px-4 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition">Delete</button>
+            <div class="flex-1"></div>
+            <button type="button" id="btn-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 transition">Cancel</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition shadow-lg shadow-blue-600/20">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Import Modal -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="modal-backdrop absolute inset-0 bg-black/60" id="export-backdrop"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4">
+      <div class="bg-surface-900 border border-slate-700 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md shadow-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="export-title" class="text-lg font-semibold">Backup & Restore</h3>
+          <button id="export-close" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400" aria-label="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <p class="text-sm text-slate-400 mb-4">Data is stored locally in your browser. Export a backup to move devices or keep a copy.</p>
+        <div class="space-y-3">
+          <button id="btn-do-export" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download Backup (JSON)
+          </button>
+          <label class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Import Backup
+            <input type="file" id="import-file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm shadow-xl transition-all"></div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0f1a;color:#e2e8f0;font-family:sans-serif;text-align:center;padding:1rem;">
+      AI Limit Tracker requires JavaScript to run.
+    </div>
+  </noscript>
+
+  <script>
+    // ─── Data ───────────────────────────────────────────────────────────────
+    const STORAGE_KEY = 'ai-limit-tracker-v1';
+    const THEME_KEY = 'ai-limit-tracker-theme';
+    const DEFAULT_RESET_HOURS = 5;
+
+    let accounts = [];
+    let filter = 'all';
+    let editId = null;
+    let tickInterval = null;
+    let lastFocused = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    const MODEL_COLORS = {
+      ChatGPT: 'chatgpt', Claude: 'claude', Gemini: 'gemini', Grok: 'grok',
+      Perplexity: 'perplexity', Copilot: 'copilot', DeepSeek: 'deepseek',
+      Mistral: 'mistral', Custom: 'custom'
+    };
+    const KNOWN_MODELS = Object.keys(MODEL_COLORS).filter(m => m !== 'Custom');
+
+    const MODEL_ICONS = {
+      ChatGPT: '🟢', Claude: '🟠', Gemini: '🔵', Grok: '💠',
+      Perplexity: '🔷', Copilot: '🔹', DeepSeek: '🔵', Mistral: '🔶', Custom: '🟣'
+    };
+
+    const SUN_ICON = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>';
+    const MOON_ICON = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>';
+
+    // ─── Persistence ────────────────────────────────────────────────────────
+    function normalizeAccount(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : '';
+      if (!name) return null;
+      const model = typeof raw.model === 'string' && raw.model.trim()
+        ? raw.model.trim().slice(0, 60)
+        : 'Custom';
+      let status = raw.status === 'limited' ? 'limited' : 'available';
+      let resetAt = null;
+      if (status === 'limited' && raw.resetAt) {
+        const t = new Date(raw.resetAt).getTime();
+        if (Number.isFinite(t) && t > Date.now()) {
+          resetAt = new Date(t).toISOString();
+        } else {
+          status = 'available';
+        }
+      }
+      if (status === 'limited' && !resetAt) {
+        status = 'available';
+      }
+      let limitedAt = null;
+      if (status === 'limited') {
+        const lt = new Date(raw.limitedAt).getTime();
+        const end = new Date(resetAt).getTime();
+        limitedAt = Number.isFinite(lt) && lt < end
+          ? new Date(lt).toISOString()
+          : new Date(end - DEFAULT_RESET_HOURS * 3600000).toISOString();
+      }
+      const notes = typeof raw.notes === 'string' ? raw.notes.slice(0, 500) : '';
+      const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString();
+      return { id: uid(), model, name, status, resetAt, limitedAt, notes, createdAt };
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        accounts = Array.isArray(parsed) ? parsed.map(normalizeAccount).filter(Boolean) : [];
+      } catch {
+        accounts = [];
+      }
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+      } catch {
+        toast('Could not save data — browser storage unavailable');
+      }
+    }
+
+    // ─── Helpers ────────────────────────────────────────────────────────────
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function now() { return Date.now(); }
+
+    function isLimited(acc) {
+      if (acc.status !== 'limited') return false;
+      if (!acc.resetAt) return true;
+      return new Date(acc.resetAt).getTime() > now();
+    }
+
+    function getStatus(acc) {
+      return isLimited(acc) ? 'limited' : 'available';
+    }
+
+    function formatCountdown(ms) {
+      if (ms <= 0) return 'Ready now';
+      const s = Math.floor(ms / 1000);
+      const d = Math.floor(s / 86400);
+      const h = Math.floor((s % 86400) / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      if (h > 0) return `${h}h ${m}m ${sec}s`;
+      if (m > 0) return `${m}m ${sec}s`;
+      return `${sec}s`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      const today = new Date();
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const opts = { hour: 'numeric', minute: '2-digit' };
+      if (d.toDateString() === today.toDateString()) return 'Today ' + d.toLocaleTimeString([], opts);
+      if (d.toDateString() === tomorrow.toDateString()) return 'Tomorrow ' + d.toLocaleTimeString([], opts);
+      return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    function toLocalInputValue(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function progressPct(acc) {
+      const end = new Date(acc.resetAt).getTime();
+      const start = acc.limitedAt
+        ? new Date(acc.limitedAt).getTime()
+        : end - DEFAULT_RESET_HOURS * 3600000;
+      const total = Math.max(1000, end - start);
+      const elapsed = now() - start;
+      return Math.min(100, Math.max(2, (elapsed / total) * 100));
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function updateScrollLock() {
+      const open = !$('modal').classList.contains('hidden') || !$('export-modal').classList.contains('hidden');
+      document.body.style.overflow = open ? 'hidden' : '';
+    }
+
+    // ─── Render ─────────────────────────────────────────────────────────────
+    function upcomingResets() {
+      return accounts
+        .filter(a => getStatus(a) === 'limited' && a.resetAt)
+        .map(a => ({ id: a.id, t: new Date(a.resetAt).getTime() }))
+        .sort((a, b) => a.t - b.t);
+    }
+
+    function renderStats() {
+      const total = accounts.length;
+      const ready = accounts.filter(a => getStatus(a) === 'available').length;
+      const limited = total - ready;
+      const next = upcomingResets()[0];
+      const nextStr = next ? formatCountdown(next.t - now()) : '—';
+
+      $('stats-bar').innerHTML = `
+        <div class="bg-surface-900 border border-slate-800 rounded-xl p-3">
+          <div class="text-2xl font-semibold tabular-nums">${total}</div>
+          <div class="text-xs text-slate-400 mt-0.5">Total accounts</div>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-xl p-3">
+          <div class="text-2xl font-semibold tabular-nums text-emerald-400">${ready}</div>
+          <div class="text-xs text-slate-400 mt-0.5">Ready to use</div>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-xl p-3">
+          <div class="text-2xl font-semibold tabular-nums text-amber-400">${limited}</div>
+          <div class="text-xs text-slate-400 mt-0.5">Currently limited</div>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-xl p-3">
+          <div id="stat-next" class="text-2xl font-semibold tabular-nums text-blue-400 countdown">${nextStr}</div>
+          <div class="text-xs text-slate-400 mt-0.5">Next reset</div>
+        </div>
+      `;
+    }
+
+    function renderAccounts() {
+      const list = $('accounts-list');
+      const empty = $('empty-accounts');
+      let filtered = accounts;
+      if (filter === 'available') filtered = accounts.filter(a => getStatus(a) === 'available');
+      if (filter === 'limited') filtered = accounts.filter(a => getStatus(a) === 'limited');
+
+      filtered = [...filtered].sort((a, b) => {
+        const sa = getStatus(a), sb = getStatus(b);
+        if (sa !== sb) return sa === 'available' ? -1 : 1;
+        if (sa === 'limited') {
+          return (new Date(a.resetAt || 0) - new Date(b.resetAt || 0));
+        }
+        return a.model.localeCompare(b.model) || a.name.localeCompare(b.name);
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '';
+        $('empty-accounts-title').textContent = filter === 'available' ? 'No ready accounts' : filter === 'limited' ? 'No limited accounts' : 'No accounts yet';
+        $('empty-accounts-hint').textContent = filter === 'all' ? 'Tap “Add Account” to get started' : 'Try another filter or add an account';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = filtered.map(acc => {
+        const status = getStatus(acc);
+        const color = MODEL_COLORS[acc.model] || 'custom';
+        const limited = status === 'limited';
+        const hasReset = limited && acc.resetAt;
+        const msLeft = hasReset ? new Date(acc.resetAt).getTime() - now() : 0;
+        const countdown = !limited ? '' : hasReset ? formatCountdown(msLeft) : 'No reset set';
+        return `
+          <div class="card-enter group bg-surface-900 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 transition cursor-pointer model-${color}" data-id="${esc(acc.id)}">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-lg flex items-center justify-center text-lg shrink-0" style="background: color-mix(in srgb, var(--model-color) 18%, transparent);">
+                ${MODEL_ICONS[acc.model] || '🟣'}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-sm truncate">${esc(acc.name)}</span>
+                  <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-semibold ${limited ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400'}">
+                    ${limited ? 'Limited' : 'Ready'}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-400 mt-0.5">${esc(acc.model)}${acc.notes ? ' · ' + esc(acc.notes.slice(0, 40)) + (acc.notes.length > 40 ? '…' : '') : ''}</div>
+                ${hasReset ? `
+                  <div class="mt-2 flex items-center gap-2">
+                    <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full bg-gradient-to-r from-amber-500 to-orange-400 rounded-full transition-all" data-progress="${esc(acc.id)}" style="width: ${progressPct(acc).toFixed(1)}%"></div>
+                    </div>
+                    <span class="text-xs font-medium text-amber-400 countdown whitespace-nowrap" data-cd="${esc(acc.id)}">${countdown}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-1">Resets ${formatTime(acc.resetAt)}</div>
+                ` : limited ? `
+                  <div class="mt-2 text-xs font-medium text-amber-400 countdown">${countdown}</div>
+                  <div class="text-[11px] text-slate-500 mt-1">Tap to edit and set a reset time</div>
+                ` : `
+                  <div class="mt-2">
+                    <button data-action="hit-limit" data-id="${esc(acc.id)}" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 text-slate-400 transition">Hit limit</button>
+                  </div>
+                `}
+              </div>
+              <button data-action="edit" data-id="${esc(acc.id)}" aria-label="Edit account" class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 transition shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTimeline() {
+      const container = $('timeline');
+      const empty = $('empty-timeline');
+      const limited = accounts
+        .filter(a => getStatus(a) === 'limited' && a.resetAt)
+        .map(a => ({ ...a, t: new Date(a.resetAt).getTime() }))
+        .sort((a, b) => a.t - b.t);
+
+      if (!limited.length) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        $('next-reset').textContent = '';
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const soonest = limited[0].t - now();
+      $('next-reset').textContent = `Next in ${formatCountdown(soonest)}`;
+
+      const groups = new Map();
+      limited.forEach(acc => {
+        const d = new Date(acc.resetAt);
+        const key = d.toDateString();
+        if (!groups.has(key)) groups.set(key, { date: d, items: [] });
+        groups.get(key).items.push(acc);
+      });
+
+      const today = new Date().toDateString();
+      const tomorrow = new Date(now() + 86400000).toDateString();
+
+      let html = '<div class="absolute left-[7px] top-2 bottom-2 w-0.5 timeline-line rounded-full opacity-60"></div>';
+
+      groups.forEach(({ date, items }) => {
+        const label = date.toDateString() === today
+          ? 'Today'
+          : date.toDateString() === tomorrow
+            ? 'Tomorrow'
+            : date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+        html += `<div class="relative mb-6">
+          <div class="sticky top-0 z-10 -ml-6 pl-6 py-1 bg-surface-950/90 backdrop-blur text-xs font-semibold text-slate-400 uppercase tracking-wider">${esc(label)}</div>
+          <div class="space-y-3 mt-2">`;
+
+        items.forEach(acc => {
+          const color = MODEL_COLORS[acc.model] || 'custom';
+          const msLeft = acc.t - now();
+          html += `
+            <div class="relative pl-4 card-enter">
+              <div class="absolute left-[-22px] top-3 w-3 h-3 rounded-full border-2 border-surface-950 bg-blue-500 shadow shadow-blue-500/40"></div>
+              <div class="bg-surface-900 border border-slate-800 rounded-xl p-3.5 hover:border-slate-700 transition cursor-pointer model-${color}" data-id="${esc(acc.id)}" data-action="edit">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-base">${MODEL_ICONS[acc.model] || '🟣'}</span>
+                    <div class="min-w-0">
+                      <div class="font-medium text-sm truncate">${esc(acc.name)}</div>
+                      <div class="text-xs text-slate-400">${esc(acc.model)}</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-sm font-semibold text-blue-400 countdown" data-cd="${esc(acc.id)}">${formatCountdown(msLeft)}</div>
+                    <div class="text-[11px] text-slate-500">${new Date(acc.resetAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        });
+
+        html += '</div></div>';
+      });
+
+      container.innerHTML = html;
+    }
+
+    function expireLimits() {
+      let changed = false;
+      accounts.forEach(a => {
+        if (a.status === 'limited' && a.resetAt && new Date(a.resetAt).getTime() <= now()) {
+          a.status = 'available';
+          a.resetAt = null;
+          a.limitedAt = null;
+          changed = true;
+        }
+      });
+      if (changed) save();
+      return changed;
+    }
+
+    function render() {
+      expireLimits();
+      renderStats();
+      renderAccounts();
+      renderTimeline();
+    }
+
+    function updateDynamic() {
+      const upcoming = upcomingResets();
+      const byId = new Map(upcoming.map(u => [u.id, u.t]));
+      document.querySelectorAll('[data-cd]').forEach(el => {
+        const t = byId.get(el.dataset.cd);
+        if (t !== undefined) el.textContent = formatCountdown(t - now());
+      });
+      document.querySelectorAll('[data-progress]').forEach(el => {
+        const acc = accounts.find(a => a.id === el.dataset.progress);
+        if (acc && acc.resetAt) el.style.width = progressPct(acc).toFixed(1) + '%';
+      });
+      const statNext = $('stat-next');
+      if (statNext) statNext.textContent = upcoming.length ? formatCountdown(upcoming[0].t - now()) : '—';
+      const nextReset = $('next-reset');
+      if (nextReset) nextReset.textContent = upcoming.length ? `Next in ${formatCountdown(upcoming[0].t - now())}` : '';
+    }
+
+    function tick() {
+      if (expireLimits()) {
+        render();
+        return;
+      }
+      updateDynamic();
+    }
+
+    // ─── Modal ──────────────────────────────────────────────────────────────
+    function openModal(id = null) {
+      editId = id;
+      lastFocused = document.activeElement;
+      const form = $('account-form');
+      form.reset();
+      $('edit-id').value = '';
+      $('custom-model-wrap').classList.add('hidden');
+      $('reset-fields').classList.add('hidden');
+      $('btn-delete').classList.add('hidden');
+      document.querySelector('input[name="status"][value="available"]').checked = true;
+      $('f-reset').min = toLocalInputValue(new Date().toISOString());
+
+      if (id) {
+        const acc = accounts.find(a => a.id === id);
+        if (!acc) return;
+        $('modal-title').textContent = 'Edit Account';
+        $('edit-id').value = id;
+        const isKnown = KNOWN_MODELS.includes(acc.model);
+        $('f-model').value = isKnown ? acc.model : 'Custom';
+        if (!isKnown) {
+          $('custom-model-wrap').classList.remove('hidden');
+          $('f-custom-model').value = acc.model;
+        }
+        $('f-name').value = acc.name;
+        $('f-notes').value = acc.notes || '';
+        if (getStatus(acc) === 'limited') {
+          document.querySelector('input[name="status"][value="limited"]').checked = true;
+          $('reset-fields').classList.remove('hidden');
+          $('f-reset').value = toLocalInputValue(acc.resetAt);
+        }
+        $('btn-delete').classList.remove('hidden');
+      } else {
+        $('modal-title').textContent = 'Add Account';
+      }
+      $('modal').classList.remove('hidden');
+      updateScrollLock();
+      $('f-name').focus();
+    }
+
+    function closeModal() {
+      $('modal').classList.add('hidden');
+      editId = null;
+      updateScrollLock();
+      if (lastFocused && document.contains(lastFocused)) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    }
+
+    function openExportModal() {
+      lastFocused = document.activeElement;
+      $('export-modal').classList.remove('hidden');
+      updateScrollLock();
+      $('btn-do-export').focus();
+    }
+
+    function closeExportModal() {
+      $('export-modal').classList.add('hidden');
+      updateScrollLock();
+      if (lastFocused && document.contains(lastFocused)) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    }
+
+    // ─── Actions ────────────────────────────────────────────────────────────
+    function hitLimit(id) {
+      const acc = accounts.find(a => a.id === id);
+      if (!acc) return;
+      acc.status = 'limited';
+      acc.limitedAt = new Date().toISOString();
+      acc.resetAt = new Date(now() + DEFAULT_RESET_HOURS * 3600000).toISOString();
+      save();
+      render();
+      toast(`${acc.name} marked limited · resets in ${DEFAULT_RESET_HOURS}h — tap the card to adjust`);
+    }
+
+    // ─── Theme ──────────────────────────────────────────────────────────────
+    function applyTheme(mode) {
+      const light = mode === 'light';
+      document.documentElement.classList.toggle('light', light);
+      $('btn-theme').innerHTML = light ? MOON_ICON : SUN_ICON;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#eef2f7' : '#0f172a');
+    }
+
+    function getTheme() {
+      try {
+        return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+      } catch {
+        return 'dark';
+      }
+    }
+
+    function toggleTheme() {
+      const mode = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+      try {
+        localStorage.setItem(THEME_KEY, mode);
+      } catch {}
+      applyTheme(mode);
+    }
+
+    // ─── Events ─────────────────────────────────────────────────────────────
+    $('btn-add').addEventListener('click', () => openModal());
+    $('modal-close').addEventListener('click', closeModal);
+    $('btn-cancel').addEventListener('click', closeModal);
+    $('modal-backdrop').addEventListener('click', closeModal);
+
+    $('btn-export').addEventListener('click', openExportModal);
+    $('export-close').addEventListener('click', closeExportModal);
+    $('export-backdrop').addEventListener('click', closeExportModal);
+
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!$('export-modal').classList.contains('hidden')) {
+        closeExportModal();
+      } else if (!$('modal').classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    $('btn-theme').addEventListener('click', toggleTheme);
+
+    $('f-model').addEventListener('change', e => {
+      $('custom-model-wrap').classList.toggle('hidden', e.target.value !== 'Custom');
+    });
+
+    document.querySelectorAll('input[name="status"]').forEach(r => {
+      r.addEventListener('change', () => {
+        $('reset-fields').classList.toggle('hidden', r.value !== 'limited' || !r.checked);
+        if (r.value === 'limited' && r.checked) {
+          $('f-reset').min = toLocalInputValue(new Date().toISOString());
+          if (!$('f-reset').value) {
+            $('f-reset').value = toLocalInputValue(new Date(now() + DEFAULT_RESET_HOURS * 3600000).toISOString());
+          }
+        }
+      });
+    });
+
+    document.querySelectorAll('.quick-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const map = { '1h': 1, '3h': 3, '5h': 5, '24h': 24, '7d': 24 * 7 };
+        const hours = map[btn.dataset.quick];
+        $('f-reset').value = toLocalInputValue(new Date(now() + hours * 3600000).toISOString());
+      });
+    });
+
+    $('account-form').addEventListener('submit', e => {
+      e.preventDefault();
+      let model = $('f-model').value;
+      if (model === 'Custom') {
+        model = $('f-custom-model').value.trim() || 'Custom';
+      }
+      const name = $('f-name').value.trim();
+      if (!name) return;
+      const status = document.querySelector('input[name="status"]:checked').value;
+      let resetAt = null;
+      let limitedAt = null;
+      if (status === 'limited') {
+        const val = $('f-reset').value;
+        if (!val) { toast('Please set a reset time'); return; }
+        const t = new Date(val).getTime();
+        if (!Number.isFinite(t)) { toast('Invalid reset time'); return; }
+        if (t <= now()) { toast('Reset time must be in the future'); return; }
+        resetAt = new Date(t).toISOString();
+        limitedAt = new Date().toISOString();
+      }
+      const notes = $('f-notes').value.trim();
+      const id = $('edit-id').value;
+
+      if (id) {
+        const acc = accounts.find(a => a.id === id);
+        if (acc) {
+          const wasLimited = getStatus(acc) === 'limited';
+          acc.model = model;
+          acc.name = name;
+          acc.status = status;
+          acc.resetAt = resetAt;
+          acc.limitedAt = resetAt
+            ? (wasLimited && acc.limitedAt && new Date(acc.limitedAt).getTime() < new Date(resetAt).getTime()
+                ? acc.limitedAt
+                : new Date().toISOString())
+            : null;
+          acc.notes = notes;
+        }
+      } else {
+        accounts.push({
+          id: uid(),
+          model,
+          name,
+          status,
+          resetAt,
+          limitedAt,
+          notes,
+          createdAt: new Date().toISOString()
+        });
+      }
+      save();
+      closeModal();
+      render();
+      toast(id ? 'Account updated' : 'Account added');
+    });
+
+    $('btn-delete').addEventListener('click', () => {
+      const id = $('edit-id').value;
+      if (!id || !confirm('Delete this account?')) return;
+      accounts = accounts.filter(a => a.id !== id);
+      save();
+      closeModal();
+      render();
+      toast('Account deleted');
+    });
+
+    $('accounts-list').addEventListener('click', e => {
+      const hit = e.target.closest('[data-action="hit-limit"]');
+      if (hit) {
+        e.stopPropagation();
+        hitLimit(hit.dataset.id);
+        return;
+      }
+      const edit = e.target.closest('[data-action="edit"]') || e.target.closest('[data-id]');
+      if (edit) openModal(edit.dataset.id);
+    });
+
+    $('timeline').addEventListener('click', e => {
+      const card = e.target.closest('[data-id]');
+      if (card) openModal(card.dataset.id);
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.toggle('bg-slate-800', b === btn);
+          b.classList.toggle('text-slate-200', b === btn);
+          b.classList.toggle('text-slate-400', b !== btn);
+        });
+        renderAccounts();
+      });
+    });
+
+    $('btn-do-export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), accounts }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ai-limit-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('Backup downloaded');
+    });
+
+    $('import-file').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || !Array.isArray(data.accounts)) throw new Error('Invalid file');
+          const imported = data.accounts.map(normalizeAccount).filter(Boolean);
+          if (!imported.length) throw new Error('No valid accounts');
+          if (!confirm(`Import ${imported.length} account(s)? This will replace your current data.`)) return;
+          accounts = imported;
+          save();
+          render();
+          closeExportModal();
+          toast('Import successful');
+        } catch {
+          toast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function startTick() {
+      clearInterval(tickInterval);
+      tickInterval = setInterval(tick, 1000);
+    }
+
+    // ─── Init ───────────────────────────────────────────────────────────────
+    applyTheme(getTheme());
+    load();
+    render();
+    startTick();
+  </script>
+</body>
+</html>
